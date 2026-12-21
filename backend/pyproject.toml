@@ -10,7 +10,7 @@ dependencies = [
   "pydantic>=2.7",
   "pydantic-settings>=2.3",
   "psycopg[binary]>=3.2",
-  "pyjwt>=2.9",
+  "pyjwt[crypto]>=2.9",
 ]
 
 [project.optional-dependencies]
