@@ -1,3 +1,4 @@
+import logging
 from dataclasses import dataclass
 from functools import lru_cache
 
@@ -7,6 +8,8 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from jwt import PyJWKClient
 
 from app.core.config import Settings, get_settings
+
+logger = logging.getLogger("uvicorn.error")
 
 bearer = HTTPBearer(auto_error=False)
 
@@ -69,8 +72,15 @@ def decode_token(token: str, settings: Settings) -> dict:
             )
     except HTTPException:
         raise
-    except jwt.PyJWTError:
+    except Exception as exc:  # reason goes to the server log only
+        logger.warning("Token rejected: %s: %s", type(exc).__name__, exc)
         raise _unauthorized("Invalid or expired token") from None
+    logger.warning(
+        "Token rejected: alg=%s, SUPABASE_URL set=%s, JWT secret set=%s",
+        alg,
+        bool(settings.supabase_url),
+        bool(settings.supabase_jwt_secret),
+    )
     raise _unauthorized("Invalid or expired token")
 
 
