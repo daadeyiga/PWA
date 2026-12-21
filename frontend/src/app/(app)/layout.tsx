@@ -1,0 +1,12 @@
+import { Sidebar } from "@/components/layout/Sidebar";
+
+export default function AppLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="flex min-h-screen bg-[#F4F6FB] text-[#151A3A]">
+      <div className="hidden md:block">
+        <Sidebar />
+      </div>
+      <main className="min-w-0 flex-1 p-8">{children}</main>
+    </div>
+  );
+}
