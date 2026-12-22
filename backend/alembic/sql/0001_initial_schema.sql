@@ -188,15 +188,17 @@ create index break_sessions_user_start_idx on break_sessions (user_id, started_a
 
 -- Work and break time must never overlap each other. The exclusion constraints
 -- above cover work vs work and break vs break. This covers work vs break.
--- It locks the user's profile row first, so two requests arriving at the same
--- moment cannot both pass the check.
+-- It takes a per-user advisory lock first, so two requests arriving at the same
+-- moment cannot both pass the check. An advisory lock is used instead of locking
+-- the profile row because foreign keys already take a share lock on that row, and
+-- upgrading it to an exclusive lock makes two simultaneous requests deadlock.
 create or replace function public.prevent_work_break_overlap() returns trigger
 language plpgsql set search_path = '' as $$
 declare
   clash boolean;
   new_range tstzrange := tstzrange(new.started_at, coalesce(new.ended_at, 'infinity'), '[)');
 begin
-  perform 1 from public.profiles where id = new.user_id for update;
+  perform pg_advisory_xact_lock(7001, hashtext(new.user_id::text));
   if tg_table_name = 'task_sessions' then
     select exists (
       select 1 from public.break_sessions b
