@@ -8,8 +8,8 @@ create extension if not exists btree_gist;
 -- ---------------------------------------------------------------------------
 -- helpers
 -- ---------------------------------------------------------------------------
-create or replace function set_updated_at() returns trigger
-language plpgsql as $$
+create or replace function public.set_updated_at() returns trigger
+language plpgsql set search_path = '' as $$
 begin
   new.updated_at = now();
   return new;
@@ -83,7 +83,9 @@ create table tasks (
   unique (id, user_id),
   foreign key (category_id, user_id) references categories (id, user_id) on delete restrict,
   foreign key (recurrence_rule_id, user_id) references recurrence_rules (id, user_id) on delete restrict,
-  check ((status = 'completed') = (completed_at is not null))
+  check ((status = 'completed') = (completed_at is not null)),
+  -- generated occurrences always carry both fields, normal tasks neither
+  check ((recurrence_rule_id is null) = (occurrence_date is null))
 );
 create trigger trg_tasks_updated before update on tasks
   for each row execute function set_updated_at();
@@ -149,6 +151,7 @@ create table task_sessions (
   created_at           timestamptz not null default now(),
   foreign key (task_id, user_id) references tasks (id, user_id) on delete restrict,
   foreign key (category_id, user_id) references categories (id, user_id) on delete restrict,
+  unique (id, user_id, task_id),
   check (ended_at is null or ended_at > started_at),
   check (source = 'live' or ended_at is not null),
   -- no two sessions of one user may overlap in time
@@ -163,13 +166,17 @@ create index task_sessions_user_start_idx on task_sessions (user_id, started_at)
 create index task_sessions_task_idx on task_sessions (task_id);
 
 create table break_sessions (
-  id         uuid primary key default gen_random_uuid(),
-  user_id    uuid not null references profiles (id) on delete cascade,
-  task_id    uuid not null,
-  started_at timestamptz not null,
-  ended_at   timestamptz,
-  created_at timestamptz not null default now(),
+  id              uuid primary key default gen_random_uuid(),
+  user_id         uuid not null references profiles (id) on delete cascade,
+  task_id         uuid not null,
+  task_session_id uuid not null,   -- the work session this break interrupted
+  started_at      timestamptz not null,
+  ended_at        timestamptz,
+  created_at      timestamptz not null default now(),
   foreign key (task_id, user_id) references tasks (id, user_id) on delete restrict,
+  -- includes task_id, so a break can only point at a session of the same task
+  foreign key (task_session_id, user_id, task_id)
+    references task_sessions (id, user_id, task_id) on delete restrict,
   check (ended_at is null or ended_at > started_at),
   exclude using gist (
     user_id with =,
@@ -178,6 +185,43 @@ create table break_sessions (
 );
 create unique index break_sessions_one_open on break_sessions (user_id) where ended_at is null;
 create index break_sessions_user_start_idx on break_sessions (user_id, started_at);
+
+-- Work and break time must never overlap each other. The exclusion constraints
+-- above cover work vs work and break vs break. This covers work vs break.
+-- It locks the user's profile row first, so two requests arriving at the same
+-- moment cannot both pass the check.
+create or replace function public.prevent_work_break_overlap() returns trigger
+language plpgsql set search_path = '' as $$
+declare
+  clash boolean;
+  new_range tstzrange := tstzrange(new.started_at, coalesce(new.ended_at, 'infinity'), '[)');
+begin
+  perform 1 from public.profiles where id = new.user_id for update;
+  if tg_table_name = 'task_sessions' then
+    select exists (
+      select 1 from public.break_sessions b
+      where b.user_id = new.user_id
+        and tstzrange(b.started_at, coalesce(b.ended_at, 'infinity'), '[)') && new_range
+    ) into clash;
+  else
+    select exists (
+      select 1 from public.task_sessions w
+      where w.user_id = new.user_id
+        and tstzrange(w.started_at, coalesce(w.ended_at, 'infinity'), '[)') && new_range
+    ) into clash;
+  end if;
+  if clash then
+    raise exception 'work time and break time cannot overlap' using errcode = '23P01';
+  end if;
+  return new;
+end $$;
+
+create trigger trg_sessions_no_break_overlap
+  before insert or update of started_at, ended_at, user_id on task_sessions
+  for each row execute function public.prevent_work_break_overlap();
+create trigger trg_breaks_no_work_overlap
+  before insert or update of started_at, ended_at, user_id on break_sessions
+  for each row execute function public.prevent_work_break_overlap();
 
 -- ---------------------------------------------------------------------------
 -- habits and goals
@@ -321,16 +365,19 @@ create policy profiles_own_row on profiles for all to authenticated
 -- ---------------------------------------------------------------------------
 -- a profile and default preferences are created for every new auth user
 -- ---------------------------------------------------------------------------
-create or replace function handle_new_user() returns trigger
-language plpgsql security definer set search_path = public as $$
+create or replace function public.handle_new_user() returns trigger
+language plpgsql security definer set search_path = '' as $$
 begin
-  insert into profiles (id) values (new.id) on conflict do nothing;
-  insert into user_preferences (user_id) values (new.id) on conflict do nothing;
+  insert into public.profiles (id) values (new.id) on conflict do nothing;
+  insert into public.user_preferences (user_id) values (new.id) on conflict do nothing;
   return new;
 end $$;
 
+-- only the database itself may run it (as a trigger), never a client calling it
+revoke execute on function public.handle_new_user() from public, anon, authenticated;
+
 create trigger on_auth_user_created after insert on auth.users
-  for each row execute function handle_new_user();
+  for each row execute function public.handle_new_user();
 
 -- users that already exist (your own account) get theirs now
 insert into profiles (id) select id from auth.users on conflict do nothing;

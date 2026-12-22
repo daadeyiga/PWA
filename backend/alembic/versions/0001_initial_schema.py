@@ -32,7 +32,8 @@ def upgrade() -> None:
 def downgrade() -> None:
     conn = op.get_bind()
     conn.exec_driver_sql("drop trigger if exists on_auth_user_created on auth.users")
-    conn.exec_driver_sql("drop function if exists handle_new_user()")
+    conn.exec_driver_sql("drop function if exists public.handle_new_user()")
     for table in TABLES:
         conn.exec_driver_sql(f"drop table if exists {table} cascade")
-    conn.exec_driver_sql("drop function if exists set_updated_at()")
+    conn.exec_driver_sql("drop function if exists public.prevent_work_break_overlap()")
+    conn.exec_driver_sql("drop function if exists public.set_updated_at()")
