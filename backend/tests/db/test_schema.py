@@ -15,7 +15,7 @@ from psycopg.conninfo import make_conninfo
 
 ADMIN_URL = os.environ.get("TEST_DATABASE_ADMIN_URL")
 HERE = Path(__file__).parent
-SCHEMA = HERE.parent.parent / "alembic" / "sql" / "0001_initial_schema.sql"
+
 
 pytestmark = pytest.mark.skipif(not ADMIN_URL, reason="TEST_DATABASE_ADMIN_URL not set")
 

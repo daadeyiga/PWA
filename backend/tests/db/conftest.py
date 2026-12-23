@@ -8,7 +8,10 @@ from psycopg.conninfo import make_conninfo
 
 ADMIN_URL = os.environ.get("TEST_DATABASE_ADMIN_URL")
 HERE = Path(__file__).parent
-SCHEMA = Path(os.environ.get("TEST_SCHEMA_PATH") or HERE.parent.parent / "alembic" / "sql" / "0001_initial_schema.sql")
+SQL_DIR = HERE.parent.parent / "alembic" / "sql"
+SCHEMA_FILES = (
+    [Path(os.environ["TEST_SCHEMA_PATH"])] if os.environ.get("TEST_SCHEMA_PATH") else sorted(SQL_DIR.glob("*.sql"))
+)
 
 
 @pytest.fixture(scope="module")
@@ -19,7 +22,8 @@ def dburl():
     url = make_conninfo(ADMIN_URL, dbname=name)
     with psycopg.connect(url, autocommit=True) as c:
         c.execute((HERE / "stub_auth.sql").read_text())
-        c.execute(SCHEMA.read_text())
+        for f in SCHEMA_FILES:
+            c.execute(f.read_text())
     yield url
     with psycopg.connect(ADMIN_URL, autocommit=True) as admin:
         admin.execute(f'drop database "{name}" with (force)')
