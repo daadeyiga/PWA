@@ -39,7 +39,7 @@ def make_user(db, email=None):
 def make_task(db, uid):
     cat = db.execute(
         "insert into categories (user_id, name) values (%s, %s) returning id",
-        (uid, "Education"),
+        (uid, f"Test {uuid.uuid4().hex[:8]}"),
     ).fetchone()[0]
     task = db.execute(
         "insert into tasks (user_id, category_id, title) values (%s, %s, 'Assignment') returning id",
@@ -279,8 +279,8 @@ def test_row_level_security_hides_other_users_rows(db):
     make_task(db, b)
     db.execute("set local role authenticated")
     db.execute("select set_config('request.jwt.claim.sub', %s, true)", (str(a),))
-    rows = db.execute("select user_id from categories").fetchall()
-    assert rows == [(a,)]
+    owners = {r[0] for r in db.execute("select user_id from categories").fetchall()}
+    assert owners == {a}
     # and cannot write rows for someone else
     with pytest.raises(errors.InsufficientPrivilege):
         db.execute("insert into categories (user_id, name) values (%s, 'Sneaky')", (b,))

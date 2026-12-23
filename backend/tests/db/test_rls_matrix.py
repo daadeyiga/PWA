@@ -9,7 +9,7 @@ import uuid
 import psycopg
 import pytest
 
-from tests.db.conftest import ADMIN_URL, USER_TABLES, owner_column, seed_full
+from tests.conftest import ADMIN_URL, USER_TABLES, owner_column, seed_full
 
 pytestmark = pytest.mark.skipif(not ADMIN_URL, reason="TEST_DATABASE_ADMIN_URL not set")
 

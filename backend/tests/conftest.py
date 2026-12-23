@@ -8,7 +8,7 @@ from psycopg.conninfo import make_conninfo
 
 ADMIN_URL = os.environ.get("TEST_DATABASE_ADMIN_URL")
 HERE = Path(__file__).parent
-SQL_DIR = HERE.parent.parent / "alembic" / "sql"
+SQL_DIR = HERE.parent / "alembic" / "sql"
 SCHEMA_FILES = (
     [Path(os.environ["TEST_SCHEMA_PATH"])] if os.environ.get("TEST_SCHEMA_PATH") else sorted(SQL_DIR.glob("*.sql"))
 )
@@ -21,7 +21,7 @@ def dburl():
         admin.execute(f'create database "{name}"')
     url = make_conninfo(ADMIN_URL, dbname=name)
     with psycopg.connect(url, autocommit=True) as c:
-        c.execute((HERE / "stub_auth.sql").read_text())
+        c.execute((HERE / "db" / "stub_auth.sql").read_text())
         for f in SCHEMA_FILES:
             c.execute(f.read_text())
     yield url

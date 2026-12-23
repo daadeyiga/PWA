@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy.pool import StaticPool
 
 from app.db.session import apply_rls_context
-from tests.db.conftest import ADMIN_URL
+from tests.conftest import ADMIN_URL
 
 pytestmark = pytest.mark.skipif(not ADMIN_URL, reason="TEST_DATABASE_ADMIN_URL not set")
 
@@ -71,3 +71,18 @@ def test_junk_user_id_is_rejected(engine, two_users):
     with Session(engine) as s, s.begin():
         with pytest.raises(ValueError):
             apply_rls_context(s, "1'; drop table tasks; --")
+
+
+def test_row_level_security_still_applies_after_a_mid_request_commit(engine, two_users):
+    from app.db.session import make_session
+
+    a, b = two_users
+    s = make_session(engine, a)
+    try:
+        assert s.execute(text("select current_user")).scalar() == "authenticated"
+        s.commit()  # an endpoint committing part way through its work
+        assert s.execute(text("select current_user")).scalar() == "authenticated"
+        owners = {str(r[0]) for r in s.execute(text("select user_id from categories"))}
+        assert owners == {a}
+    finally:
+        s.close()
