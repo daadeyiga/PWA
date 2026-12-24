@@ -29,9 +29,12 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   if (!res.ok) {
     let detail = res.statusText;
     try {
-      detail = (await res.json()).detail ?? detail;
+      const d = (await res.json()).detail;
+      // validation errors come back as a list of { msg }
+      detail = Array.isArray(d) ? d.map((x: { msg: string }) => x.msg).join(", ") : (d ?? detail);
     } catch {}
     throw new ApiError(res.status, detail);
   }
+  if (res.status === 204) return undefined as T;
   return res.json() as Promise<T>;
 }
