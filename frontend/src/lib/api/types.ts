@@ -1,0 +1,46 @@
+export type Priority = "low" | "medium" | "high";
+export type Status = "todo" | "in_progress" | "completed" | "cancelled";
+
+export type Category = {
+  id: string;
+  name: string;
+  color: string;
+  icon: string | null;
+  archived_at: string | null;
+  open_tasks: number;
+};
+
+export type Task = {
+  id: string;
+  title: string;
+  notes: string | null;
+  priority: Priority;
+  status: Status;
+  estimate_minutes: number | null;
+  due_date: string | null;
+  completed_at: string | null;
+  category_id: string;
+  category_name: string;
+  category_color: string;
+  is_overdue: boolean;
+  created_at: string;
+  updated_at: string;
+};
+
+export type TaskEvent = {
+  id: string;
+  event_type: string;
+  data: Record<string, unknown>;
+  created_at: string;
+};
+
+export type TaskDetail = Task & { events: TaskEvent[] };
+
+export type TaskInput = {
+  title: string;
+  category_id: string;
+  notes: string | null;
+  priority: Priority;
+  estimate_minutes: number | null;
+  due_date: string | null;
+};
