@@ -157,6 +157,12 @@ def update_task(db: Session, task_id: uuid.UUID, changes: dict) -> dict:
     return _out(db, task)
 
 
+def _stop_tracking(db: Session, task: Task) -> None:
+    from app.services.tracking import end_tracking_for_task  # imported here: tracking imports this module
+
+    end_tracking_for_task(db, task)
+
+
 def _transition(db: Session, task_id: uuid.UUID, allowed_from: tuple, to: str, event: str, problem: str) -> dict:
     task = _get_task(db, task_id)
     if task.status == to:
@@ -164,6 +170,8 @@ def _transition(db: Session, task_id: uuid.UUID, allowed_from: tuple, to: str, e
     if task.status not in allowed_from:
         raise HTTPException(status.HTTP_409_CONFLICT, problem)
     before = task.status
+    if to in ("completed", "cancelled"):
+        _stop_tracking(db, task)
     task.status = to
     task.completed_at = datetime.now(timezone.utc) if to == "completed" else None
     record_event(db, task, event, {"from": before})
@@ -186,6 +194,7 @@ def reopen_task(db: Session, task_id: uuid.UUID) -> dict:
 
 def delete_task(db: Session, task_id: uuid.UUID) -> None:
     task = _get_task(db, task_id)
+    _stop_tracking(db, task)
     task.deleted_at = datetime.now(timezone.utc)
     record_event(db, task, "deleted", {"title": task.title})
     db.commit()
