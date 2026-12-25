@@ -39,17 +39,19 @@ def _linked_ids(db: Session, goal_id: uuid.UUID) -> list[uuid.UUID]:
     return list(db.scalars(select(GoalTask.task_id).where(GoalTask.goal_id == goal_id)))
 
 
-def _bounds(db: Session, goal: Goal) -> tuple[datetime, datetime]:
+def _bounds(db: Session, goal: Goal, until: date | None = None) -> tuple[datetime, datetime]:
     tz = user_timezone(db)
+    last = min(goal.end_date, until) if until else goal.end_date
     start = datetime.combine(goal.start_date, time.min, tzinfo=tz).astimezone(timezone.utc)
-    end = datetime.combine(goal.end_date + timedelta(days=1), time.min, tzinfo=tz).astimezone(timezone.utc)
+    end = datetime.combine(last + timedelta(days=1), time.min, tzinfo=tz).astimezone(timezone.utc)
     return start, end
 
 
-def measure(db: Session, goal: Goal, linked: list[uuid.UUID]) -> float:
-    """What the goal has reached so far. A goal's scope is its category plus any linked tasks;
-    with neither set it counts everything."""
-    start, end = _bounds(db, goal)
+def measure(db: Session, goal: Goal, linked: list[uuid.UUID], until: date | None = None) -> float:
+    """What the goal has reached so far (or by the end of `until`). A goal's scope is its
+    category plus any linked tasks; with neither set it counts everything."""
+    start, end = _bounds(db, goal, until)
+    last_day = min(goal.end_date, until) if until else goal.end_date
 
     if goal.metric_type == "tasks_completed":
         q = select(func.count(Task.id)).where(
@@ -78,7 +80,7 @@ def measure(db: Session, goal: Goal, linked: list[uuid.UUID]) -> float:
     q = (
         select(func.count(HabitLog.id))
         .join(Habit, Habit.id == HabitLog.habit_id)
-        .where(HabitLog.status == "done", HabitLog.log_date >= goal.start_date, HabitLog.log_date <= goal.end_date)
+        .where(HabitLog.status == "done", HabitLog.log_date >= goal.start_date, HabitLog.log_date <= last_day)
     )
     if goal.habit_id:
         q = q.where(HabitLog.habit_id == goal.habit_id)
