@@ -27,3 +27,22 @@ export function formatMinutes(min: number): string {
   if (h === 0) return `${m} min`;
   return m === 0 ? `${h} h` : `${h} h ${m} min`;
 }
+
+// 3725 -> "01:02:05"
+export function formatClock(totalSeconds: number): string {
+  const s = Math.max(0, Math.floor(totalSeconds));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${pad(h)}:${pad(m)}:${pad(s % 60)}`;
+}
+
+// 3725 -> "1 h 2 min", 40 -> "<1 min"
+export function formatSeconds(totalSeconds: number): string {
+  const min = Math.floor(totalSeconds / 60);
+  return min < 1 ? "<1 min" : formatMinutes(min);
+}
+
+export function formatTime(iso: string, timeZone = "Europe/Amsterdam"): string {
+  return new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone });
+}

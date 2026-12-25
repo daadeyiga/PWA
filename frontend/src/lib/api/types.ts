@@ -57,3 +57,33 @@ export type ScheduleBlock = {
   original_end_at: string;
   conflicts: string[];
 };
+
+export type TrackedTask = {
+  id: string;
+  title: string;
+  category_id: string;
+  category_name: string;
+  category_color: string;
+  estimate_minutes: number | null;
+};
+
+export type TrackingState = {
+  state: "idle" | "working" | "break";
+  server_now: string;
+  task: TrackedTask | null;
+  segment_started_at: string | null;
+  task_worked_seconds: number;
+  today_worked_seconds: number;
+};
+
+export type TrackedSession = {
+  id: string;
+  task_id: string;
+  task_title: string;
+  category_name: string;
+  category_color: string;
+  started_at: string;
+  ended_at: string | null;
+  seconds: number;
+  break_seconds: number;
+};
