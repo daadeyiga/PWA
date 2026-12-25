@@ -140,3 +140,45 @@ export type Goal = {
 export type GoalDetail = Goal & {
   linked_tasks: { id: string; title: string; status: string; category_color: string }[];
 };
+
+export type ScorePart = { value: number | null; weight: number; worth: number; points: number | null };
+
+export type Review = {
+  review_date: string;
+  provisional: boolean;
+  tasks_total: number;
+  tasks_completed: number;
+  work_minutes: number;
+  break_minutes: number;
+  planned_minutes: number;
+  score: number | null;
+  score_breakdown: Record<string, ScorePart>;
+  weights_used: Record<string, number>;
+  formula_version: number;
+  observations: string[];
+  reflection: string | null;
+  generated_at: string;
+  updated_at: string;
+};
+
+export type DayStat = {
+  date: string;
+  work_minutes: number;
+  planned_minutes: number;
+  tasks_completed: number;
+  score: number | null;
+};
+
+export type Summary = {
+  days: DayStat[];
+  categories: { name: string; color: string; minutes: number }[];
+  totals: {
+    work_minutes: number;
+    planned_minutes: number;
+    tasks_completed: number;
+    active_days: number;
+    avg_work_minutes_per_active_day: number;
+    avg_score: number | null;
+    best_day: DayStat | null;
+  };
+};
