@@ -44,3 +44,16 @@ export type TaskInput = {
   estimate_minutes: number | null;
   due_date: string | null;
 };
+
+export type ScheduleBlock = {
+  id: string;
+  task_id: string;
+  task_title: string;
+  task_status: Status;
+  category_color: string;
+  start_at: string;
+  end_at: string;
+  original_start_at: string;
+  original_end_at: string;
+  conflicts: string[];
+};

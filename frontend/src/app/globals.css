@@ -24,3 +24,16 @@ body {
   color: var(--foreground);
   font-family: var(--font-sans);
 }
+
+/* planner */
+.fc .has-conflict {
+  outline: 2px solid #ef4444;
+  outline-offset: -1px;
+}
+.fc .is-done {
+  opacity: 0.55;
+  text-decoration: line-through;
+}
+.fc .fc-event {
+  cursor: pointer;
+}

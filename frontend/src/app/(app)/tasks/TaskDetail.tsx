@@ -28,6 +28,12 @@ function describe(e: TaskEvent): string {
       return "Reopened";
     case "deleted":
       return "Deleted";
+    case "scheduled":
+      return "Planned in the calendar";
+    case "rescheduled":
+      return "Plan moved";
+    case "unscheduled":
+      return "Removed from the calendar";
     case "updated": {
       const fields = Object.keys(e.data).map((k) => LABELS[k] ?? k);
       return `Changed ${fields.join(", ")}`;
@@ -45,7 +51,7 @@ export function TaskDetail({
 }: {
   id: string;
   version: number; // bumps when the list reloads, so history refreshes too
-  onEdit: (t: Detail) => void;
+  onEdit?: (t: Detail) => void;
   onChanged: () => void;
 }) {
   const [task, setTask] = useState<Detail | null>(null);
@@ -108,9 +114,11 @@ export function TaskDetail({
             Reopen
           </button>
         )}
-        <button className={ghostBtn} onClick={() => onEdit(task)}>
-          Edit
-        </button>
+        {onEdit && (
+          <button className={ghostBtn} onClick={() => onEdit(task)}>
+            Edit
+          </button>
+        )}
         {open && (
           <button className={ghostBtn} onClick={() => act("/cancel")}>
             Cancel task
