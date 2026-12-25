@@ -87,3 +87,56 @@ export type TrackedSession = {
   seconds: number;
   break_seconds: number;
 };
+
+export type DayState =
+  | "done"
+  | "skipped"
+  | "missed"
+  | "pending"
+  | "not_scheduled"
+  | "before_start"
+  | "future";
+
+export type Habit = {
+  id: string;
+  name: string;
+  category_id: string | null;
+  category_name: string | null;
+  category_color: string | null;
+  schedule_days: number[];
+  archived_at: string | null;
+  streak: number;
+  best_streak: number;
+  rate_30: number | null;
+  today: DayState;
+  week: { date: string; state: DayState }[];
+};
+
+export type HeatDay = { date: string; due: number; done: number };
+
+export type MetricType = "tasks_completed" | "hours_logged" | "habit_completions";
+
+export type Goal = {
+  id: string;
+  title: string;
+  metric_type: MetricType;
+  target_value: number;
+  start_date: string;
+  end_date: string;
+  category_id: string | null;
+  category_name: string | null;
+  habit_id: string | null;
+  habit_name: string | null;
+  archived_at: string | null;
+  period: "daily" | "weekly" | "monthly" | "long_term";
+  status: "in_progress" | "completed" | "overdue";
+  current_value: number;
+  percent: number;
+  remaining: number;
+  days_left: number;
+  per_day_needed: number | null;
+};
+
+export type GoalDetail = Goal & {
+  linked_tasks: { id: string; title: string; status: string; category_color: string }[];
+};

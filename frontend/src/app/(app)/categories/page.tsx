@@ -235,7 +235,8 @@ function ArchiveBody({
   onClose: () => void;
   onDone: () => void;
 }) {
-  const needsMove = category.open_tasks > 0;
+  // Habits live in categories too, and the list only counts tasks, so always offer the move.
+  const needsMove = others.length > 0;
   const [target, setTarget] = useState(others[0]?.id ?? "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -262,7 +263,7 @@ function ArchiveBody({
         later.
       </p>
       {needsMove && (
-        <Field label={`Move ${category.open_tasks} open ${category.open_tasks === 1 ? "task" : "tasks"} to`}>
+        <Field label="Move its open tasks and habits to">
           <select className={inputClass} value={target} onChange={(e) => setTarget(e.target.value)}>
             {others.map((c) => (
               <option key={c.id} value={c.id}>
@@ -277,7 +278,7 @@ function ArchiveBody({
         <button className={ghostBtn} onClick={onClose}>
           Cancel
         </button>
-        <button className={primaryBtn} onClick={confirm} disabled={busy || (needsMove && !target)}>
+        <button className={primaryBtn} onClick={confirm} disabled={busy || !target}>
           {busy ? "Archiving..." : "Archive"}
         </button>
       </div>

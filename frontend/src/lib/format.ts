@@ -46,3 +46,25 @@ export function formatSeconds(totalSeconds: number): string {
 export function formatTime(iso: string, timeZone = "Europe/Amsterdam"): string {
   return new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone });
 }
+
+// 14.67 hours -> "14 h 40 min"
+export function formatHours(hours: number): string {
+  return formatMinutes(Math.round(hours * 60));
+}
+
+// "2026-12-25" -> narrow weekday letter, e.g. "F"
+export function weekdayLetter(iso: string): string {
+  const [y, m, d] = iso.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString("en-GB", { weekday: "narrow", timeZone: "UTC" });
+}
+
+export function formatLongDate(iso: string): string {
+  const [y, m, d] = iso.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString("en-GB", {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  }).replace(",", "");
+}
