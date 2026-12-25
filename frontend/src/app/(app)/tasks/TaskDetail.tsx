@@ -28,6 +28,14 @@ function describe(e: TaskEvent): string {
       return "Reopened";
     case "deleted":
       return "Deleted";
+    case "started":
+      return "Started tracking";
+    case "paused":
+      return "Paused for a break";
+    case "resumed":
+      return "Resumed";
+    case "stopped":
+      return "Stopped tracking";
     case "scheduled":
       return "Planned in the calendar";
     case "rescheduled":

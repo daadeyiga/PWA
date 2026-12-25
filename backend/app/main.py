@@ -2,7 +2,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.core.config import get_settings
-from app.routers import categories, me, schedules, tasks
+from app.routers import categories, me, schedules, tasks, tracking
 
 
 def create_app() -> FastAPI:
@@ -25,6 +25,7 @@ def create_app() -> FastAPI:
     app.include_router(categories.router)
     app.include_router(tasks.router)
     app.include_router(schedules.router)
+    app.include_router(tracking.router)
 
     return app
 
