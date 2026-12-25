@@ -86,6 +86,8 @@ export type TrackedSession = {
   ended_at: string | null;
   seconds: number;
   break_seconds: number;
+  source: "live" | "manual";
+  note: string | null;
 };
 
 export type DayState =
@@ -181,4 +183,25 @@ export type Summary = {
     avg_score: number | null;
     best_day: DayStat | null;
   };
+};
+
+export type Settings = {
+  display_name: string | null;
+  timezone: string;
+  week_starts_on: 0 | 1;
+  end_of_day_time: string; // "22:00:00"
+  daily_work_goal_minutes: number;
+  theme: "light" | "dark";
+  score_weights: Record<string, number>;
+  notification_settings: Record<string, boolean>;
+};
+
+export type JournalEntry = {
+  entry_date: string;
+  mood: number | null;
+  achievements: string | null;
+  challenges: string | null;
+  notes: string | null;
+  created_at: string;
+  updated_at: string;
 };

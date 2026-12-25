@@ -3,6 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.core.config import get_settings
 from app.routers import categories, goals, habits, internal, me, reviews, schedules, tasks, tracking
+from app.routers import settings as settings_router
 
 
 def create_app() -> FastAPI:
@@ -29,6 +30,7 @@ def create_app() -> FastAPI:
     app.include_router(habits.router)
     app.include_router(goals.router)
     app.include_router(reviews.router)
+    app.include_router(settings_router.router)
     app.include_router(internal.router)
 
     return app

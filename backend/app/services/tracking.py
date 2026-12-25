@@ -24,13 +24,13 @@ def _after(start: datetime, now: datetime) -> datetime:
     return now if now > start else start + timedelta(microseconds=1)
 
 
-def _commit(db: Session) -> None:
+def _commit(db: Session, message: str = "Something else is already being tracked. Reload and try again") -> None:
     try:
         db.commit()
     except DBAPIError as e:
         db.rollback()
         if getattr(e.orig, "sqlstate", None) in CONFLICT_CODES:
-            raise HTTPException(status.HTTP_409_CONFLICT, "Something else is already being tracked. Reload and try again") from e
+            raise HTTPException(status.HTTP_409_CONFLICT, message) from e
         raise
 
 
@@ -182,7 +182,14 @@ def stop(db: Session, complete: bool) -> dict:
     return get_state(db)
 
 
-def list_sessions(db: Session, day_from: date, day_to: date) -> list[dict]:
+def list_sessions(
+    db: Session,
+    day_from: date,
+    day_to: date,
+    category_id: uuid.UUID | None = None,
+    task_id: uuid.UUID | None = None,
+    source: str | None = None,
+) -> list[dict]:
     if day_to < day_from:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "'to' must not be before 'from'")
     if (day_to - day_from).days > 62:
@@ -191,13 +198,20 @@ def list_sessions(db: Session, day_from: date, day_to: date) -> list[dict]:
     start = datetime.combine(day_from, time.min, tzinfo=tz).astimezone(timezone.utc)
     end = datetime.combine(day_to + timedelta(days=1), time.min, tzinfo=tz).astimezone(timezone.utc)
     now = _now()
-    rows = db.execute(
+    q = (
         select(TaskSession, Task, Category)
         .join(Task, (Task.id == TaskSession.task_id) & (Task.user_id == TaskSession.user_id))
         .join(Category, Category.id == TaskSession.category_id)  # the category at the time of the work
         .where(TaskSession.started_at < end, func.coalesce(TaskSession.ended_at, literal(now)) > start)
         .order_by(TaskSession.started_at.desc(), TaskSession.id)
-    ).all()
+    )
+    if category_id:
+        q = q.where(TaskSession.category_id == category_id)
+    if task_id:
+        q = q.where(TaskSession.task_id == task_id)
+    if source in ("live", "manual"):
+        q = q.where(TaskSession.source == source)
+    rows = db.execute(q).all()
     breaks = dict(
         db.execute(
             select(BreakSession.task_session_id, _seconds(BreakSession.started_at, BreakSession.ended_at, now))
@@ -205,17 +219,117 @@ def list_sessions(db: Session, day_from: date, day_to: date) -> list[dict]:
             .group_by(BreakSession.task_session_id)
         ).all()
     )
-    return [
-        {
-            "id": s.id,
-            "task_id": s.task_id,
-            "task_title": t.title,
-            "category_name": c.name,
-            "category_color": c.color,
-            "started_at": s.started_at,
-            "ended_at": s.ended_at,
-            "seconds": int(((s.ended_at or now) - s.started_at).total_seconds()),
-            "break_seconds": int(breaks.get(s.id, 0)),
-        }
-        for s, t, c in rows
-    ]
+    return [_session_out(s, t, c, int(breaks.get(s.id, 0)), now) for s, t, c in rows]
+
+
+def _session_out(s: TaskSession, t: Task, c: Category, break_seconds: int, now: datetime) -> dict:
+    return {
+        "id": s.id,
+        "task_id": s.task_id,
+        "task_title": t.title,
+        "category_name": c.name,
+        "category_color": c.color,
+        "started_at": s.started_at,
+        "ended_at": s.ended_at,
+        "seconds": int(((s.ended_at or now) - s.started_at).total_seconds()),
+        "break_seconds": break_seconds,
+        "source": s.source,
+        "note": s.note,
+    }
+
+
+# ---- manual entries ----
+MAX_MANUAL_HOURS = 16
+
+
+def _check_manual_times(start: datetime, end: datetime) -> None:
+    if end <= start:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "The end must be after the start")
+    if end - start < timedelta(minutes=1):
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "An entry must be at least one minute long")
+    if end > _now() + timedelta(minutes=1):
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "A manual entry cannot end in the future")
+    if end - start > timedelta(hours=MAX_MANUAL_HOURS):
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"A single entry can be at most {MAX_MANUAL_HOURS} hours")
+
+
+def _usable_task(db: Session, task_id: uuid.UUID) -> Task:
+    task = db.get(Task, task_id)
+    if task is None or task.deleted_at is not None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Task not found")
+    return task
+
+
+def _manual_session(db: Session, session_id: uuid.UUID) -> TaskSession:
+    s = db.get(TaskSession, session_id)
+    if s is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Entry not found")
+    if s.source != "manual":
+        raise HTTPException(status.HTTP_409_CONFLICT, "Only manual entries can be changed. Live sessions are a record of what happened")
+    return s
+
+
+def _refresh_reviews(db: Session, user_id, spans: list[tuple[datetime, datetime]]) -> None:
+    """A change to past time makes saved reviews of those days stale. Redo the ones that exist."""
+    from app.models.review import DailyReview  # local import: reviews imports this module's neighbours
+    from app.services import reviews
+
+    tz = user_timezone(db)
+    days = {d for a, b in spans for d in (a.astimezone(tz).date(), (b - timedelta(microseconds=1)).astimezone(tz).date())}
+    existing = set(db.scalars(select(DailyReview.review_date).where(DailyReview.review_date.in_(days))))
+    for day in sorted(existing):
+        reviews.generate(db, str(user_id), day)
+
+
+def _manual_out(db: Session, session_id: uuid.UUID) -> dict:
+    s, t, c = db.execute(
+        select(TaskSession, Task, Category)
+        .join(Task, (Task.id == TaskSession.task_id) & (Task.user_id == TaskSession.user_id))
+        .join(Category, Category.id == TaskSession.category_id)
+        .where(TaskSession.id == session_id)
+    ).one()
+    return _session_out(s, t, c, 0, _now())
+
+
+def create_manual(db: Session, body) -> dict:
+    _check_manual_times(body.started_at, body.ended_at)
+    task = _usable_task(db, body.task_id)
+    s = TaskSession(
+        user_id=task.user_id,
+        task_id=task.id,
+        category_id=task.category_id,
+        started_at=body.started_at,
+        ended_at=body.ended_at,
+        source="manual",
+        note=(body.note or "").strip() or None,
+    )
+    db.add(s)
+    _commit(db, "That overlaps other tracked time. Pick a time that is free")
+    _refresh_reviews(db, task.user_id, [(s.started_at, s.ended_at)])
+    return _manual_out(db, s.id)
+
+
+def update_manual(db: Session, session_id: uuid.UUID, body) -> dict:
+    s = _manual_session(db, session_id)
+    old = (s.started_at, s.ended_at)
+    data = body.model_dump(exclude_unset=True)
+    start = data.get("started_at") or s.started_at
+    end = data.get("ended_at") or s.ended_at
+    _check_manual_times(start, end)
+    if data.get("task_id") and data["task_id"] != s.task_id:
+        task = _usable_task(db, data["task_id"])
+        s.task_id, s.category_id = task.id, task.category_id
+    s.started_at, s.ended_at = start, end
+    if "note" in data:
+        s.note = (data["note"] or "").strip() or None
+    _commit(db, "That overlaps other tracked time. Pick a time that is free")
+    _refresh_reviews(db, s.user_id, [old, (start, end)])
+    return _manual_out(db, s.id)
+
+
+def delete_manual(db: Session, session_id: uuid.UUID) -> None:
+    s = _manual_session(db, session_id)
+    span, user_id = (s.started_at, s.ended_at), s.user_id
+    db.delete(s)
+    db.commit()
+    _refresh_reviews(db, user_id, [span])

@@ -24,3 +24,13 @@ export function ErrorText({ message }: { message: string | null }) {
     </p>
   );
 }
+
+// For a row of buttons. A <label> around buttons would press the first one when the caption is clicked.
+export function FieldGroup({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <fieldset>
+      <legend className="mb-1 block text-sm font-medium">{label}</legend>
+      {children}
+    </fieldset>
+  );
+}
