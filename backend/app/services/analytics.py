@@ -59,13 +59,13 @@ def summary(db: Session, day_from: date, day_to: date) -> dict:
     ):
         completed[at.astimezone(tz).date()] += 1
 
-    scores = {
-        r.review_date: float(r.score)
+    reviews = {
+        r.review_date: r
         for r in db.scalars(
             select(DailyReview).where(DailyReview.review_date >= day_from, DailyReview.review_date <= day_to)
         )
-        if r.score is not None
     }
+    scores = {d: float(r.score) for d, r in reviews.items() if r.score is not None}
 
     days = []
     d = day_from
@@ -77,6 +77,8 @@ def summary(db: Session, day_from: date, day_to: date) -> dict:
                 "planned_minutes": round(planned.get(d, 0) / 60),
                 "tasks_completed": completed.get(d, 0),
                 "score": scores.get(d),
+                # how many tasks the day had, known once its review is saved
+                "tasks_total": reviews[d].tasks_total if d in reviews else None,
             }
         )
         d += timedelta(days=1)

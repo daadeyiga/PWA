@@ -262,7 +262,10 @@ def test_hours_include_a_running_timer_and_clip_to_the_dates(me, dburl):
     with psycopg.connect(dburl, autocommit=True) as conn:
         conn.execute("update task_sessions set started_at = now() - interval '30 minutes' where user_id = %s and ended_at is null", (uid,))
     out = fresh(c, g["id"])
-    assert 0.49 <= out["current_value"] <= 0.51
+    # the goal covers one local day, so a timer that began before local midnight is clipped to it
+    midnight = datetime.combine(today(), datetime.min.time(), tzinfo=ZoneInfo("Europe/Amsterdam"))
+    expected = min(30, (datetime.now(ZoneInfo("Europe/Amsterdam")) - midnight).total_seconds() / 60) / 60
+    assert abs(out["current_value"] - expected) < 0.02
 
 
 def test_hours_scoped_to_linked_tasks(me, dburl):

@@ -1,3 +1,5 @@
+import { APP_TIMEZONE } from "@/lib/config";
+
 // "2026-12-24" -> "24 Dec 2026". Parsed by hand so the date never shifts with the time zone.
 export function formatDate(iso: string): string {
   const [y, m, d] = iso.split("-").map(Number);
@@ -10,7 +12,7 @@ export function formatDate(iso: string): string {
 }
 
 // Timestamps are stored in UTC; show them in the user's time zone, 24-hour clock.
-export function formatDateTime(iso: string, timeZone = "Europe/Amsterdam"): string {
+export function formatDateTime(iso: string, timeZone = APP_TIMEZONE): string {
   return new Date(iso).toLocaleString("en-GB", {
     day: "numeric",
     month: "short",
@@ -43,7 +45,7 @@ export function formatSeconds(totalSeconds: number): string {
   return min < 1 ? "<1 min" : formatMinutes(min);
 }
 
-export function formatTime(iso: string, timeZone = "Europe/Amsterdam"): string {
+export function formatTime(iso: string, timeZone = APP_TIMEZONE): string {
   return new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone });
 }
 

@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from app.core.time import user_today
 from app.db.session import make_session
 from app.models.review import DailyReview
-from app.services import scoring
+from app.services import notifications, scoring
 
 MAX_RANGE_DAYS = 366
 
@@ -142,7 +142,7 @@ def run_daily_job(engine: Engine, now: datetime | None = None) -> dict:
     now = now or datetime.now(timezone.utc)
     with engine.connect() as conn:
         users = [str(r[0]) for r in conn.execute(text("select user_id from user_preferences"))]
-    summary = {"users": len(users), "generated": 0, "failed": 0}
+    summary = {"users": len(users), "generated": 0, "failed": 0, "notifications": 0}
     for uid in users:
         db = make_session(engine, uid)
         try:
@@ -153,8 +153,16 @@ def run_daily_job(engine: Engine, now: datetime | None = None) -> dict:
                 existing = db.scalars(select(DailyReview).where(DailyReview.review_date == day)).first()
                 if existing is not None and not existing.provisional:
                     continue
-                generate(db, uid, day)
+                review = generate(db, uid, day)
                 summary["generated"] += 1
+                if not review["provisional"]:
+                    score = f"Score {round(review['score'])}" if review["score"] is not None else "No score, nothing was planned or tracked"
+                    notifications.notify(
+                        db, uid, "review_ready", f"Your review for {day.strftime('%d %b')} is ready", f"review:{day}", score
+                    )
+                    db.commit()
+            summary["notifications"] += notifications.generate_for_user(db, uid, now)
+            db.commit()
         except Exception:  # one user's problem must not stop everybody else's review
             db.rollback()
             summary["failed"] += 1

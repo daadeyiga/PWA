@@ -86,6 +86,8 @@ export type TrackedSession = {
   ended_at: string | null;
   seconds: number;
   break_seconds: number;
+  source: "live" | "manual";
+  note: string | null;
 };
 
 export type DayState =
@@ -167,6 +169,7 @@ export type DayStat = {
   planned_minutes: number;
   tasks_completed: number;
   score: number | null;
+  tasks_total: number | null;
 };
 
 export type Summary = {
@@ -181,4 +184,44 @@ export type Summary = {
     avg_score: number | null;
     best_day: DayStat | null;
   };
+};
+
+export type Settings = {
+  display_name: string | null;
+  timezone: string;
+  week_starts_on: 0 | 1;
+  end_of_day_time: string; // "22:00:00"
+  daily_work_goal_minutes: number;
+  theme: "light" | "dark";
+  score_weights: Record<string, number>;
+  notification_settings: Record<string, boolean>;
+};
+
+export type JournalEntry = {
+  entry_date: string;
+  mood: number | null;
+  achievements: string | null;
+  challenges: string | null;
+  notes: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type AppNotification = {
+  id: string;
+  kind: string;
+  title: string;
+  body: string | null;
+  related_type: string | null;
+  related_id: string | null;
+  created_at: string;
+  read_at: string | null;
+};
+
+export type Activity = {
+  id: string;
+  event_type: string;
+  task_id: string;
+  task_title: string;
+  created_at: string;
 };

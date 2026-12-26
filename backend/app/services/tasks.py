@@ -32,6 +32,8 @@ def record_event(db: Session, task: Task, event_type: str, data: dict | None = N
             task_id=task.id,
             event_type=event_type,
             data={k: _jsonable(v) for k, v in (data or {}).items()},
+            # now() is the same for a whole transaction; this keeps events in the order they happened
+            created_at=func.clock_timestamp(),
         )
     )
 

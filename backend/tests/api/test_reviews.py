@@ -477,3 +477,14 @@ def test_login_required():
     for path in (f"/reviews/{today()}", f"/reviews?from={D(3)}&to={D(1)}", f"/analytics/summary?from={D(3)}&to={D(1)}"):
         assert client.get(path).status_code in (401, 403)
     assert client.post(f"/reviews/{today()}/generate").status_code in (401, 403)
+
+
+def test_summary_days_carry_the_task_total_once_reviewed(me):
+    _, c = me
+    mk(c, "Planned today", due_date=str(today()))
+    days = lambda: {d["date"]: d for d in c.get(f"/analytics/summary?from={D(1)}&to={today()}").json()["days"]}  # noqa: E731
+    assert days()[str(today())]["tasks_total"] is None  # no saved review yet
+    c.post(f"/reviews/{today()}/generate")
+    got = days()
+    assert got[str(today())]["tasks_total"] == c.get(f"/reviews/{today()}").json()["tasks_total"] >= 1
+    assert got[str(D(1))]["tasks_total"] is None  # that day was never reviewed

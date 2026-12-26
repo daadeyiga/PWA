@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import AwareDatetime, BaseModel, Field
 
 
 class StartRequest(BaseModel):
@@ -42,3 +42,19 @@ class SessionOut(BaseModel):
     ended_at: datetime | None
     seconds: int
     break_seconds: int
+    source: Literal["live", "manual"] = "live"
+    note: str | None = None
+
+
+class ManualSessionIn(BaseModel):
+    task_id: uuid.UUID
+    started_at: AwareDatetime
+    ended_at: AwareDatetime
+    note: str | None = Field(default=None, max_length=500)
+
+
+class ManualSessionPatch(BaseModel):
+    task_id: uuid.UUID | None = None
+    started_at: AwareDatetime | None = None
+    ended_at: AwareDatetime | None = None
+    note: str | None = Field(default=None, max_length=500)
