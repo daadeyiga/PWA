@@ -169,6 +169,7 @@ export type DayStat = {
   planned_minutes: number;
   tasks_completed: number;
   score: number | null;
+  tasks_total: number | null;
 };
 
 export type Summary = {
@@ -204,4 +205,23 @@ export type JournalEntry = {
   notes: string | null;
   created_at: string;
   updated_at: string;
+};
+
+export type AppNotification = {
+  id: string;
+  kind: string;
+  title: string;
+  body: string | null;
+  related_type: string | null;
+  related_id: string | null;
+  created_at: string;
+  read_at: string | null;
+};
+
+export type Activity = {
+  id: string;
+  event_type: string;
+  task_id: string;
+  task_title: string;
+  created_at: string;
 };

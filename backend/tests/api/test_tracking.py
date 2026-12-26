@@ -274,7 +274,10 @@ def test_sessions_list_keeps_the_category_of_the_time(me, dburl):
     post(c, "/tracking/resume")
     post(c, "/tracking/stop")
     c.patch(f"/tasks/{t['id']}", json={"category_id": cat(c, "Personal")})  # moved to another category afterwards
-    today = state(c)["server_now"][:10]
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+
+    today = datetime.fromisoformat(state(c)["server_now"]).astimezone(ZoneInfo("Europe/Amsterdam")).date()  # the user's day, not UTC's
     rows = c.get(f"/tracking/sessions?from={today}&to={today}").json()
     assert len(rows) == 2
     assert {r["category_name"] for r in rows} == {"Business"}

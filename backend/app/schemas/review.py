@@ -32,6 +32,7 @@ class DayStat(BaseModel):
     planned_minutes: int
     tasks_completed: int
     score: float | None
+    tasks_total: int | None = None
 
 
 class CategoryStat(BaseModel):

@@ -1,3 +1,4 @@
+import { NotificationBell } from "@/components/layout/NotificationBell";
 import { SettingsGate } from "@/components/layout/SettingsGate";
 import { Sidebar } from "@/components/layout/Sidebar";
 
@@ -7,7 +8,12 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       <div className="hidden md:block">
         <Sidebar />
       </div>
-      <main className="min-w-0 flex-1 p-8"><SettingsGate>{children}</SettingsGate></main>
+      <main className="min-w-0 flex-1 p-8">
+        <div className="mb-4 flex justify-end">
+          <NotificationBell />
+        </div>
+        <SettingsGate>{children}</SettingsGate>
+      </main>
     </div>
   );
 }
